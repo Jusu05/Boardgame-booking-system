@@ -7,7 +7,12 @@ from flask import Flask, Response, render_template, redirect, request, \
     session
 from werkzeug.security import generate_password_hash, check_password_hash
 
-import db
+import db_boardgames
+import db_photos
+import db_reservations
+import db_reviews
+import db_users
+import db_users_boardgames
 from security import CSRFProtect, LoginManager, login_user, login_required, \
     logout_user, current_user
 from env_parser import load_dotenv
@@ -26,7 +31,7 @@ login_manager.login_view = "login"
 
 @login_manager.user_loader
 def load_user(user_id: int) -> User | None:
-    return db.get_user_by_id(user_id)
+    return db_users.get_user_by_id(user_id)
 
 @app.before_request
 def create_user_session() -> None:
@@ -53,7 +58,7 @@ def index() -> str:
     error_text = None
     boardgames = None
     target = ""
-    total = db.get_number_of_boardgames()
+    total = db_boardgames.get_number_of_boardgames()
 
     if request.method == "POST":
         target = request.form.get("target", "")
@@ -75,10 +80,10 @@ def index() -> str:
             case "search":
                 search_word = request.form.get("search_word", "")
                 if len(search_word) < 100:
-                    total = db.count_search_boardgames(
+                    total = db_boardgames.count_search_boardgames(
                         search_word, 0, 10 * 60, None, 0, 100
                     )
-                    boardgames = db.search_boardgames(
+                    boardgames = db_boardgames.search_boardgames(
                         search_word,
                         0,
                         10 * 60,
@@ -90,7 +95,7 @@ def index() -> str:
                 else:
                     boardgames = None
             case "better search activate":
-                boardgames = db.get_boardgame_page(page)
+                boardgames = db_boardgames.get_boardgame_page(page)
                 better_search = not better_search        
             case "better search":
                 try:
@@ -109,7 +114,7 @@ def index() -> str:
                     search_word = request.form.get("search_word")
 
                     if len(error_text) == 0:
-                        total = db.count_search_boardgames(
+                        total = db_boardgames.count_search_boardgames(
                             search_word,
                             duration_longer,
                             duration_shorter,
@@ -117,7 +122,7 @@ def index() -> str:
                             more_players,
                             less_players
                         )
-                        boardgames = db.search_boardgames(
+                        boardgames = db_boardgames.search_boardgames(
                             search_word,
                             duration_longer,
                             duration_shorter,
@@ -133,13 +138,13 @@ def index() -> str:
                 except ValueError:
                     boardgames = None
             case _:
-                boardgames = db.get_boardgame_page(page)
+                boardgames = db_boardgames.get_boardgame_page(page)
     elif request.method == "GET":
-        boardgames = db.get_boardgame_page(page)
+        boardgames = db_boardgames.get_boardgame_page(page)
     page_size = int(os.getenv("PAGE_SIZE"))
     boardgame_page_info = make_page_info_tuple(page, total, page_size)
 
-    boardgame_categories = db.get_boardgame_categories()
+    boardgame_categories = db_boardgames.get_boardgame_categories()
 
     return render_template(
         "index.html",
@@ -190,7 +195,7 @@ def index_validate_category_id() -> int | None:
     if category_id == -1:
         return None
 
-    max_category_id = db.get_max_boardgame_category_id()
+    max_category_id = db_boardgames.get_max_boardgame_category_id()
     if category_id > max_category_id:
         return max_category_id
 
@@ -218,7 +223,7 @@ def login() -> Response | str:
         username = request.form.get("username")
         password = request.form.get("password_1")
 
-        user = db.get_user_by_username(username)
+        user = db_users.get_user_by_username(username)
 
         if user and password and check_password_hash(user.password, password):
             login_user(user)
@@ -253,7 +258,7 @@ def create_user() -> Response | str:
             password = generate_password_hash(password_1)
 
             try:
-                db.insert_user(request.form["username"], password)
+                db_users.insert_user(request.form["username"], password)
             except DatabaseError:
                  error_text.append("valitse toinen käyttäjä nimi")
 
@@ -277,7 +282,7 @@ def create_user() -> Response | str:
 
 @app.route("/user/<username>/avatar", methods=["GET"])
 def user_photo(username: str) -> Response:
-    avatar = db.get_avatar_by_username(username)
+    avatar = db_users.get_avatar_by_username(username)
     return Response(avatar.bytes, mimetype=avatar.file_type)
 
 @app.route("/logout")
@@ -313,15 +318,15 @@ def user_page() -> str:
                     reservation_page_num = int(target.split(" ", 1)[1]) - 1
 
 
-    boardgames = db.get_user_boardgames(current_user.id, boardgame_page_num)
-    review_stats = db.get_user_review_stats(current_user.id)
+    boardgames = db_boardgames.get_user_boardgames(current_user.id, boardgame_page_num)
+    review_stats = db_reviews.get_user_review_stats(current_user.id)
 
     if request.method == "POST":
-        boardgame = db.get_boardgame_by_name(request.form.get("return", ""))
+        boardgame = db_boardgames.get_boardgame_by_name(request.form.get("return", ""))
         if boardgame:
-            db.set_boardgame_returned(boardgame, current_user.id)
+            db_reservations.set_boardgame_returned(boardgame, current_user.id)
 
-    total_reservations = db.get_number_of_user_reservations(
+    total_reservations = db_reservations.get_number_of_user_reservations(
         current_user.id
     )
     reservation_page_info = make_page_info_tuple(
@@ -329,12 +334,12 @@ def user_page() -> str:
         total_reservations,
         page_size
     )
-    reservations = db.get_boardgame_names_with_user_has_active_reservation(
+    reservations = db_reservations.get_boardgame_names_with_user_has_active_reservation(
         current_user.id,
         reservation_page_info[0]
     )
 
-    total_boardgames = db.get_number_of_user_boardgames(current_user.id)
+    total_boardgames = db_boardgames.get_number_of_user_boardgames(current_user.id)
     boardgames_page = make_page_info_tuple(
         boardgame_page_num,
         total_boardgames,
@@ -353,8 +358,8 @@ def user_page() -> str:
 
 @app.route("/boardgame/<boardgame_name>", methods=["GET", "POST"])
 def boardgame_page(boardgame_name: str) -> Response | str:
-    boardgame = db.get_boardgame_by_name(boardgame_name)
-    photo = db.get_photo_by_boardgame_name_and_photo_id(
+    boardgame = db_boardgames.get_boardgame_by_name(boardgame_name)
+    photo = db_photos.get_photo_by_boardgame_name_and_photo_id(
         boardgame_name, request.form.get("photo_id", 0, int)
     )
 
@@ -374,8 +379,8 @@ def boardgame_page(boardgame_name: str) -> Response | str:
                 if target.startswith("review "):
                     review_page_num = int(target.split(" ", 1)[1]) - 1
     
-    reviews = db.get_reviews_by_boardgame_id(boardgame.id, review_page_num)
-    total_reviews = db.get_number_of_boardgame_reviews(boardgame.id)
+    reviews = db_reviews.get_reviews_by_boardgame_id(boardgame.id, review_page_num)
+    total_reviews = db_reviews.get_number_of_boardgame_reviews(boardgame.id)
 
     page_size = int(os.getenv("PAGE_SIZE"))
     review_page_info = make_page_info_tuple(
@@ -416,7 +421,7 @@ def boardgame_page(boardgame_name: str) -> Response | str:
                 if can_update_form:
                     boardgame.update(request.form)
                 if photo.id + 1 < boardgame.number_of_photos:
-                    photo = db.get_photo_by_boardgame_name_and_photo_id(
+                    photo = db_photos.get_photo_by_boardgame_name_and_photo_id(
                         boardgame.name,
                         photo.id + 1
                     )
@@ -425,7 +430,7 @@ def boardgame_page(boardgame_name: str) -> Response | str:
                 if can_update_form:
                     boardgame.update(request.form)
                 if photo.id - 1 >= 0:
-                    photo = db.get_photo_by_boardgame_name_and_photo_id(
+                    photo = db_photos.get_photo_by_boardgame_name_and_photo_id(
                         boardgame.name,
                         photo.id - 1
                     )
@@ -464,13 +469,13 @@ def boardgame_page(boardgame_name: str) -> Response | str:
                 )
             case "return":
                 if current_user.is_authenticated:
-                    db.set_boardgame_returned(boardgame, current_user.id)
+                    db_reservations.set_boardgame_returned(boardgame, current_user.id)
 
     if current_user.is_authenticated:
-        users_boardgames = db.get_user_boardgame_ids(current_user.id)
+        users_boardgames = db_users_boardgames.get_user_boardgame_ids(current_user.id)
         users_has_boardgames = boardgame.id in users_boardgames
         today, next_day, next_month = get_dates()
-        user_reserved_game = db.has_user_reserved_boardgame(
+        user_reserved_game = db_reservations.has_user_reserved_boardgame(
                                 current_user.id,
                                 boardgame.id
                             )
@@ -498,8 +503,8 @@ def boardgame_page_edit(
     photo: Photo,
     review_page_info: tuple
 ) -> str:
-    boardgame_categories = db.get_boardgame_categories()
-    value = db.get_users_game_count_by_boardgame_id(boardgame.id, current_user.id)
+    boardgame_categories = db_boardgames.get_boardgame_categories()
+    value = db_users_boardgames.get_users_game_count_by_boardgame_id(boardgame.id, current_user.id)
     user_boardgames, reserved_user_boardgames = value
     session[str(current_user.id)]["boardgame_id"] = boardgame.id
     return render_template(
@@ -520,7 +525,7 @@ def boardgame_page_delete(
     photo: Photo,
     review_page_info: tuple
 ) -> str:
-    count = db.get_users_game_count_by_boardgame_id(boardgame.id, current_user.id)
+    count = db_users_boardgames.get_users_game_count_by_boardgame_id(boardgame.id, current_user.id)
     user_boardgames, reserved_user_boardgames = count
     return render_template(
         "boardgame.html",
@@ -535,14 +540,14 @@ def boardgame_page_delete(
 
 @login_required
 def boardgame_page_delete_confirm(boardgame_name: str) -> Response:
-    boardgame = db.get_boardgame_by_name(boardgame_name)
-    values = db.get_users_game_count_by_boardgame_id(boardgame.id, current_user.id)
+    boardgame = db_boardgames.get_boardgame_by_name(boardgame_name)
+    values = db_users_boardgames.get_users_game_count_by_boardgame_id(boardgame.id, current_user.id)
     user_boardgames, reserved_user_boardgames = values
 
     if reserved_user_boardgames > 0:
-        db.set_negative_user_boardgames_to_zero(current_user.id)
+        db_users_boardgames.set_negative_user_boardgames_to_zero(current_user.id)
         return redirect(f"/boardgame/{boardgame.name}")
-    db.delete_users_boardgames_by_boardgame_id(current_user.id, boardgame.id)
+    db_users_boardgames.delete_users_boardgames_by_boardgame_id(current_user.id, boardgame.id)
     if boardgame.free + boardgame.reserved - \
             user_boardgames - reserved_user_boardgames > 0:
         return redirect(f"/boardgame/{boardgame.name}")
@@ -559,24 +564,24 @@ def boardgame_page_update(
         boardgame.id = session[str(current_user.id)].pop("boardgame_id")
         game_session = session[str(current_user.id)].setdefault(str(boardgame.id), {})
         if "users_games" in game_session:
-            db.update_boardgame(
+            db_boardgames.update_boardgame(
                 boardgame,
                 current_user.id,
                 game_session["users_games"]
             )
             del game_session["users_games"]
         else:
-            db.update_boardgame(boardgame, current_user.id)
+            db_boardgames.update_boardgame(boardgame, current_user.id)
         return redirect(f"/boardgame/{boardgame.name}")
 
-    boardgame = db.get_boardgame_by_name(boardgame.name)
+    boardgame = db_boardgames.get_boardgame_by_name(boardgame.name)
     boardgame.update(request.form)
-    photo = db.get_photo_by_boardgame_name_and_photo_id(
+    photo = db_photos.get_photo_by_boardgame_name_and_photo_id(
         boardgame.name,
         request.form.get("photo_id", 0, int)
     )
-    boardgame_categories = db.get_boardgame_categories()
-    value = db.get_users_game_count_by_boardgame_id(boardgame.id)
+    boardgame_categories = db_boardgames.get_boardgame_categories()
+    value = db_users_boardgames.get_users_game_count_by_boardgame_id(boardgame.id)
     user_boardgames, reserved_user_boardgames = value
     return render_template(
         "boardgame.html",
@@ -599,13 +604,13 @@ def boardgame_page_review(
 ) -> Response | str:
     review, error_text = Review.from_form(request.form, current_user)
     if not error_text:
-        db.upsert_review(boardgame.id, review)
+        db_reviews.upsert_review(boardgame.id, review)
         return redirect(f"/boardgame/{boardgame.name}")
 
-    users_boardgames = db.get_user_boardgame_ids(current_user.id)
+    users_boardgames = db_users_boardgames.get_user_boardgame_ids(current_user.id)
     users_has_boardgames = boardgame.id in users_boardgames
     today, next_day, next_month = get_dates()
-    user_reserved_game = db.has_user_reserved_boardgame(
+    user_reserved_game = db_reservations.has_user_reserved_boardgame(
                             current_user.id,
                             boardgame.id
                         )
@@ -630,9 +635,9 @@ def boardgame_page_plus(
     photo: Photo,
     review_page_info: tuple
 ) -> str:
-    boardgame_categories = db.get_boardgame_categories()
+    boardgame_categories = db_boardgames.get_boardgame_categories()
     boardgame.update(request.form)
-    user_games, _ = db.get_users_game_count_by_boardgame_id(boardgame.id, current_user.id)
+    user_games, _ = db_users_boardgames.get_users_game_count_by_boardgame_id(boardgame.id, current_user.id)
     game_session = session[str(current_user.id)].setdefault(str(boardgame.id), {})
     game_session["users_games"] = game_session.get("users_games", user_games) + 1
     return render_template(
@@ -650,8 +655,8 @@ def boardgame_page_plus(
 def boardgame_page_minus(boardgame: Boardgame,
         reviews: list[Review], photo: Photo, review_page_info: tuple
     ) -> str:
-    boardgame_categories = db.get_boardgame_categories()
-    user_games, reserved = db.get_users_game_count_by_boardgame_id(
+    boardgame_categories = db_boardgames.get_boardgame_categories()
+    user_games, reserved = db_users_boardgames.get_users_game_count_by_boardgame_id(
         boardgame.id
     )
     boardgame.update(request.form)
@@ -679,7 +684,7 @@ def boardgame_page_reserve(
         photo,
         review_page_info: tuple
     ) -> str:
-    users_boardgames = db.get_user_boardgame_ids(current_user.id)
+    users_boardgames = db_users_boardgames.get_user_boardgame_ids(current_user.id)
     users_has_boardgames = boardgame.id in users_boardgames
     today, next_day, next_month = get_dates()
 
@@ -710,8 +715,8 @@ def boardgame_page_reserve(
             booking_error_text=booking_error_text 
         )
 
-    if db.can_be_reserved(boardgame.id, start, end):
-        db.insert_reservation(current_user.id, boardgame.id, start, end)
+    if db_reservations.can_be_reserved(boardgame.id, start, end):
+        db_reservations.insert_reservation(current_user.id, boardgame.id, start, end)
     else:
         return render_template(
             "boardgame.html",
@@ -766,7 +771,7 @@ def boardgame_page_add_photo(
     if not error_text and sys.getsizeof(photo_bytes, 0) > 100000:
         error_text = "Lisättävä kuva on liian suuri"
 
-    boardgame = db.get_boardgame_by_name(request.form["boardgame_name"])
+    boardgame = db_boardgames.get_boardgame_by_name(request.form["boardgame_name"])
 
     if not error_text:
         if boardgame.number_of_photos:
@@ -774,22 +779,22 @@ def boardgame_page_add_photo(
         else:
             boardgame.number_of_photos = 1
 
-        db.add_boardgame_photo_by_boardgame_name(
+        db_photos.add_boardgame_photo_by_boardgame_name(
             request.form["boardgame_name"],
             photo.filename,
             photo_bytes,
             photo.mimetype
         )
 
-        photo = db.get_photo_by_boardgame_name_and_photo_id(
+        photo = db_photos.get_photo_by_boardgame_name_and_photo_id(
             boardgame.name,
             boardgame.number_of_photos - 1
         )
     else:
         photo = Photo(None, photo_id, None, None)
 
-    boardgame_categories = db.get_boardgame_categories()
-    value = db.get_users_game_count_by_boardgame_id(boardgame.id, current_user.id)
+    boardgame_categories = db_boardgames.get_boardgame_categories()
+    value = db_users_boardgames.get_users_game_count_by_boardgame_id(boardgame.id, current_user.id)
     user_boardgames, reserved_user_boardgames = value
     return render_template(
         "boardgame.html",
@@ -810,7 +815,7 @@ def boardgame_page_delete_photo(
     review_page_info: tuple
 ) -> str:
     photo_id = request.form.get("photo_id", 0, type=int)
-    db.delete_boardgame_photo_by_boardgame_id_and_photo_id(boardgame.id, photo_id)
+    db_photos.delete_boardgame_photo_by_boardgame_id_and_photo_id(boardgame.id, photo_id)
 
     boardgame.number_of_photos -= 1
     if boardgame.number_of_photos < 1:
@@ -818,12 +823,12 @@ def boardgame_page_delete_photo(
 
     show_photo_id = photo_id - 1
     if show_photo_id <= 0:
-        photo = db.get_photo_by_boardgame_name_and_photo_id(boardgame.name, 0)
+        photo = db_photos.get_photo_by_boardgame_name_and_photo_id(boardgame.name, 0)
     else:
-        photo = db.get_photo_by_boardgame_name_and_photo_id(boardgame.name, show_photo_id)
+        photo = db_photos.get_photo_by_boardgame_name_and_photo_id(boardgame.name, show_photo_id)
 
-    boardgame_categories = db.get_boardgame_categories()
-    value = db.get_users_game_count_by_boardgame_id(boardgame.id, current_user.id)
+    boardgame_categories = db_boardgames.get_boardgame_categories()
+    value = db_users_boardgames.get_users_game_count_by_boardgame_id(boardgame.id, current_user.id)
     user_boardgames, reserved_user_boardgames = value
     return render_template(
         "boardgame.html",
@@ -838,7 +843,7 @@ def boardgame_page_delete_photo(
 
 @app.route("/boardgame/<boardgame_name>/photo/<int:photo_id>", methods=["GET"])
 def boardgame_photo(boardgame_name: str, photo_id: int) -> Response:
-    photo = db.get_photo_by_boardgame_name_and_photo_id(
+    photo = db_photos.get_photo_by_boardgame_name_and_photo_id(
         boardgame_name,
         photo_id
     )
@@ -883,10 +888,10 @@ def add_boardgame() -> Response | str:
             case "search":
                 search_word = request.form.get("search_word", "")
                 if len(search_word) < 100:
-                    total = db.count_search_boardgames(
+                    total = db_boardgames.count_search_boardgames(
                         search_word, 0, 10 * 60, None, 0, 100
                     )
-                    boardgames = db.search_boardgames(
+                    boardgames = db_boardgames.search_boardgames(
                         search_word,
                         0,
                         10 * 60,
@@ -920,13 +925,13 @@ def add_boardgame() -> Response | str:
 
 @login_required
 def add_boardgame_edit() -> str:
-    boardgame = db.get_boardgame_by_name(request.form["boardgame_name"])
+    boardgame = db_boardgames.get_boardgame_by_name(request.form["boardgame_name"])
     session[str(current_user.id)]["boardgame_id"] = boardgame.id
-    photo = db.get_photo_by_boardgame_name_and_photo_id(
+    photo = db_photos.get_photo_by_boardgame_name_and_photo_id(
         boardgame.name,
         request.form.get("photo_id", 0, type=int)
     )
-    boardgame_categories = db.get_boardgame_categories()
+    boardgame_categories = db_boardgames.get_boardgame_categories()
     n = session[str(current_user.id)].setdefault(str(boardgame.id), {}).get("users_games", 1)
     return render_template(
         "boardgame.html",
@@ -946,17 +951,17 @@ def add_boardgame_create() -> str:
 
     if not error_text:
         try:
-            boardgame_id = db.insert_boardgame(boardgame_name, current_user.id)
+            boardgame_id = db_boardgames.insert_boardgame(boardgame_name, current_user.id)
         except DatabaseError:
             return add_boardgame_edit()
 
         session[str(current_user.id)]["boardgame_id"] = boardgame_id
         session[str(current_user.id)]["new_game_added"] = boardgame_name
-        boardgame_categories: list[tuple[int, str]] = db.get_boardgame_categories()
-        boardgame = db.get_boardgame_by_name(boardgame_name)
+        boardgame_categories: list[tuple[int, str]] = db_boardgames.get_boardgame_categories()
+        boardgame = db_boardgames.get_boardgame_by_name(boardgame_name)
 
         if boardgame.number_of_photos and boardgame.number_of_photos - 1 >= 0:
-            photo = db.get_photo_by_boardgame_name_and_photo_id(boardgame_name, boardgame.number_of_photos-1)
+            photo = db_photos.get_photo_by_boardgame_name_and_photo_id(boardgame_name, boardgame.number_of_photos-1)
         else:
             photo = Photo(None, 0, None, None)
 
@@ -976,10 +981,10 @@ def add_boardgame_create() -> str:
     page_size = int(os.getenv("PAGE_SIZE"))
 
     if search_word and len(search_word) < 100:
-        total = db.count_search_boardgames(
+        total = db_boardgames.count_search_boardgames(
             search_word, 0, 10 * 60, None, 0, 100
         )
-        boardgames = db.search_boardgames(
+        boardgames = db_boardgames.search_boardgames(
             search_word,
             0,
             10 * 60,
@@ -1005,12 +1010,12 @@ def add_boardgame_confirm() -> Response:
         boardgame.id = session[str(current_user.id)].pop("boardgame_id")
         game_session = session[str(current_user.id)].pop(str(boardgame.id), {})
         if "users_games" in game_session:
-            db.update_boardgame(boardgame,
+            db_boardgames.update_boardgame(boardgame,
                 current_user.id,
                 game_session["users_games"]
             )
         else:
-            db.update_boardgame(boardgame, current_user.id, 1)
+            db_boardgames.update_boardgame(boardgame, current_user.id, 1)
 
         return render_template(
             "redirect.html",
@@ -1021,8 +1026,8 @@ def add_boardgame_confirm() -> Response:
         )
 
     session[str(current_user.id)]["new_game_added"] = request.form["boardgame_name"]
-    boardgame_categories = db.get_boardgame_categories()
-    boardgame = db.get_boardgame_by_name(request.form["boardgame_name"])
+    boardgame_categories = db_boardgames.get_boardgame_categories()
+    boardgame = db_boardgames.get_boardgame_by_name(request.form["boardgame_name"])
     photo = Photo(None, 0, None, None)
     return render_template(
         "boardgame.html",
@@ -1037,19 +1042,19 @@ def add_boardgame_confirm() -> Response:
 @login_required
 def add_boardgame_cancel() -> Response:
     if "new_game_added" in session[str(current_user.id)]:
-        boardgame = db.get_boardgame_by_name(session[str(current_user.id)]["new_game_added"])
+        boardgame = db_boardgames.get_boardgame_by_name(session[str(current_user.id)]["new_game_added"])
         del session[str(current_user.id)]["new_game_added"]
-        db.delete_boardgame(boardgame, current_user.id)
+        db_boardgames.delete_boardgame(boardgame, current_user.id)
     return redirect("/")
 
 @login_required
 def add_boardgame_plus() -> str:
-    boardgame = db.get_boardgame_by_name(request.form["boardgame_name"])
+    boardgame = db_boardgames.get_boardgame_by_name(request.form["boardgame_name"])
     boardgame.update(request.form)
-    boardgame_categories = db.get_boardgame_categories()
+    boardgame_categories = db_boardgames.get_boardgame_categories()
     game_session = session[str(current_user.id)].setdefault(str(boardgame.id), {})
     game_session["users_games"] = game_session.get("users_games", 1) + 1
-    photo = db.get_photo_by_boardgame_name_and_photo_id(
+    photo = db_photos.get_photo_by_boardgame_name_and_photo_id(
         boardgame.name,
         boardgame.number_of_photos - 1
     )
@@ -1064,12 +1069,12 @@ def add_boardgame_plus() -> str:
 
 @login_required
 def add_boardgame_minus() -> str:
-    boardgame = db.get_boardgame_by_name(request.form["boardgame_name"])
+    boardgame = db_boardgames.get_boardgame_by_name(request.form["boardgame_name"])
     boardgame.update(request.form)
     game_session = session[str(current_user.id)].setdefault(str(boardgame.id), {})
     game_session["users_games"] = max(1, game_session.get("users_games", 1) - 1)
-    boardgame_categories = db.get_boardgame_categories()
-    photo = db.get_photo_by_boardgame_name_and_photo_id(
+    boardgame_categories = db_boardgames.get_boardgame_categories()
+    photo = db_photos.get_photo_by_boardgame_name_and_photo_id(
         boardgame.name,
         boardgame.number_of_photos - 1
     )
@@ -1099,7 +1104,7 @@ def add_boardgame_photo() -> str:
     if not error_text and sys.getsizeof(photo_bytes, 0) > 100000:
         error_text = "Lisättävä kuva on liian suuri"
 
-    boardgame = db.get_boardgame_by_name(request.form["boardgame_name"])
+    boardgame = db_boardgames.get_boardgame_by_name(request.form["boardgame_name"])
     
     if not error_text:
         if boardgame.number_of_photos:
@@ -1107,21 +1112,21 @@ def add_boardgame_photo() -> str:
         else:
             boardgame.number_of_photos = 1
 
-        db.add_boardgame_photo_by_boardgame_name(
+        db_photos.add_boardgame_photo_by_boardgame_name(
             request.form["boardgame_name"],
             photo.filename,
             photo_bytes,
             photo.mimetype
         )
 
-        photo = db.get_photo_by_boardgame_name_and_photo_id(
+        photo = db_photos.get_photo_by_boardgame_name_and_photo_id(
             boardgame.name,
             boardgame.number_of_photos - 1
         )
     else:
         photo = Photo(None, photo_id, None, None)
 
-    boardgame_categories = db.get_boardgame_categories()
+    boardgame_categories = db_boardgames.get_boardgame_categories()
     return render_template(
         "boardgame.html",
         boardgame=boardgame,
@@ -1135,8 +1140,8 @@ def add_boardgame_photo() -> str:
 def add_boardgame_delete_photo() -> str:
     boardgame_name = request.form.get("boardgame_name")
     photo_id = request.form.get("photo_id", 0, type=int)
-    boardgame = db.get_boardgame_by_name(boardgame_name)
-    db.delete_boardgame_photo_by_boardgame_id_and_photo_id(boardgame.id, photo_id)
+    boardgame = db_boardgames.get_boardgame_by_name(boardgame_name)
+    db_photos.delete_boardgame_photo_by_boardgame_id_and_photo_id(boardgame.id, photo_id)
 
     boardgame.number_of_photos -= 1
     if boardgame.number_of_photos < 1:
@@ -1144,11 +1149,11 @@ def add_boardgame_delete_photo() -> str:
 
     show_photo_id = photo_id - 1
     if show_photo_id <= 0:
-        photo = db.get_photo_by_boardgame_name_and_photo_id(boardgame_name, 0)
+        photo = db_photos.get_photo_by_boardgame_name_and_photo_id(boardgame_name, 0)
     else:
-        photo = db.get_photo_by_boardgame_name_and_photo_id(boardgame_name, show_photo_id)
+        photo = db_photos.get_photo_by_boardgame_name_and_photo_id(boardgame_name, show_photo_id)
 
-    boardgame_categories = db.get_boardgame_categories()
+    boardgame_categories = db_boardgames.get_boardgame_categories()
 
     return render_template(
         "boardgame.html",
@@ -1164,12 +1169,12 @@ def add_boardgame_next_photo() -> str:
     boardgame_name = request.form.get("boardgame_name")
     photo_id = request.form.get("photo_id", 0, type=int)
 
-    boardgame_categories = db.get_boardgame_categories()
-    boardgame = db.get_boardgame_by_name(boardgame_name)
+    boardgame_categories = db_boardgames.get_boardgame_categories()
+    boardgame = db_boardgames.get_boardgame_by_name(boardgame_name)
     boardgame.update(request.form)
 
     if photo_id + 1 < boardgame.number_of_photos:
-        photo = db.get_photo_by_boardgame_name_and_photo_id(
+        photo = db_photos.get_photo_by_boardgame_name_and_photo_id(
             boardgame.name,
             photo_id + 1
         )
@@ -1190,17 +1195,17 @@ def add_boardgame_previous_photo() -> str:
     boardgame_name = request.form.get("boardgame_name")
     photo_id = request.form.get("photo_id", 0, type=int)
 
-    boardgame_categories = db.get_boardgame_categories()
-    boardgame = db.get_boardgame_by_name(boardgame_name)
+    boardgame_categories = db_boardgames.get_boardgame_categories()
+    boardgame = db_boardgames.get_boardgame_by_name(boardgame_name)
     boardgame.update(request.form)
 
     if photo_id - 1 >= 0:
-        photo = db.get_photo_by_boardgame_name_and_photo_id(
+        photo = db_photos.get_photo_by_boardgame_name_and_photo_id(
             boardgame.name,
             photo_id - 1
         )
     else:
-        photo = db.get_photo_by_boardgame_name_and_photo_id(
+        photo = db_photos.get_photo_by_boardgame_name_and_photo_id(
             boardgame.name,
             photo_id
         )
@@ -1216,4 +1221,4 @@ def add_boardgame_previous_photo() -> str:
 
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=8000)
+    app.run(host="0.0.0.0", port=8000, debug=True)

@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 from security import UserMixin, current_user
-import db
+import db_boardgames
 
 @dataclass
 class User(UserMixin):
@@ -77,7 +77,7 @@ class Boardgame:
         if form["description"] and len(form["duration"]) > 1000:
             error_text += "\n pelin kuvaus on liian pitkä"
 
-        max_category_id = db.get_max_boardgame_category_id()
+        max_category_id = db_boardgames.get_max_boardgame_category_id()
         if form["category_id"] \
             and int(form["category_id"]) < 0 \
             and int(form["category_id"]) > max_category_id:
