@@ -144,8 +144,8 @@
         {% else %}
             {% if today and next_day and next_month %}
                 <div class="reservation">
-                    <input type="date" name="booking-start" value="{{ today }}" min="{{ today }}" max="{{ next_month }}"/>
-                    <input type="date" name="booking-end" value="{{ next_day }}" min="{{ next_day }}" max="{{ next_month }}"/>
+                    <input type="date" name="booking-start" value="{{ request.form.get('booking-start') or today }}" min="{{ today }}" max="{{ next_month }}"/>
+                    <input type="date" name="booking-end" value="{{ request.form.get('booking-end') or next_day }}" min="{{ next_day }}" max="{{ next_month }}"/>
                     {% if cannot_reserve %}
                         <p>Et voi varatta peliä kyseisinä ajan kohtana</p>
                     {% endif %}
@@ -163,14 +163,14 @@
                         <p class="reviewer">Arvostele: </p>
                         <div class="input-stars">
                             {% for i in range(5) %}
-                                <input id="star-{{ i }}-left" type="radio" name="rating", value={{ i+0.5 }}>
-                                <input id="star-{{ i }}-right" type="radio" name="rating", value={{ i+1 }}>
+                                <input id="star-{{ i }}-left" type="radio" name="rating", value={{ i+0.5 }}{% if request.form.get('rating') == (i+0.5)|string %} checked{% endif %}>
+                                <input id="star-{{ i }}-right" type="radio" name="rating", value={{ i+1 }}{% if request.form.get('rating') == (i+1)|string %} checked{% endif %}>
                                 <label for="star-{{ i }}-left" class="left"></label>
                                 <label for="star-{{ i }}-right" class="right"></label>
                             {% endfor %}
                         </div>
                     </div>
-                    <input type="text" class="boardgame-review-input" name="text" placeholder="Arvostelu">
+                    <input type="text" class="boardgame-review-input" name="text" placeholder="Arvostelu" value="{{ request.form.get('text', '') }}">
                     {% if error_text_review %}
                         <p>{{ error_text_review }}</p>
                     {% endif %}

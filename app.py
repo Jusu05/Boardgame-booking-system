@@ -1036,13 +1036,14 @@ def add_boardgame_confirm() -> Response:
     session[str(current_user.id)]["new_game_added"] = request.form.get("boardgame_id", type=int)
     boardgame_categories = db_boardgames.get_boardgame_categories()
     boardgame = db_boardgames.get_boardgame_by_id(request.form.get("boardgame_id", type=int))
+    boardgame.update(request.form)
     photo = Photo(None, 0, None, None)
     return render_template(
         "boardgame.html",
         boardgame=boardgame,
         boardgame_categories=boardgame_categories,
         photo=photo,
-        n=0,
+        n=session[str(current_user.id)].setdefault(str(boardgame.id), {}).get("users_games", 1),
         edit_photos=True,
         error_text_boardgame=error_text
     )

@@ -11,7 +11,7 @@
     <h1>{% if login_screen %} Kirjautuminen {% else %} Käyttäjän luominen {% endif %}</h1>
     <form method="POST">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-        <input type="text" name="username" placeholder="Nimi" required>
+        <input type="text" name="username" placeholder="Nimi" value="{{ request.form.get('username', '') }}" required>
         <input type="password" name="password_1" placeholder="Salasana" required>
         {% if not login_screen %}
             <input type="password" name="password_2" placeholder="Salasana uudestaan" required>
