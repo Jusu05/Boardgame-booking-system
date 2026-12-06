@@ -55,13 +55,18 @@ class Boardgame:
     def update(self, form: dict) -> None:
         self.number_of_players = form["number_of_players"]
         self.duration = form["duration"]
-        self.description = form["description"]
+        self.description = form["description"].strip()
         self.category_id = int(form["category_id"])
 
     def from_form(form: dict) -> tuple['Boardgame', str | None]:
         error_text = "Virhe lautapelin lisäämisessä:"
 
-        if form["boardgame_name"] and len(form["boardgame_name"]) > 101:
+        name = form.get("boardgame_name", "").strip()
+        description = form.get("description", "").strip()
+
+        if not name:
+            error_text += "\n lautapelin nimi on tyhjä"
+        elif len(name) > 101:
             error_text += "\n lautapelin nimi liian pitkä"
 
         if form["number_of_players"] \
@@ -74,7 +79,7 @@ class Boardgame:
             and int(form["duration"]) < 0:
             error_text += "\n pelin kesto on liian lyhyt tai liian pitkä"
 
-        if form["description"] and len(form["duration"]) > 1000:
+        if len(description) > 1000:
             error_text += "\n pelin kuvaus on liian pitkä"
 
         max_category_id = db_boardgames.get_max_boardgame_category_id()
@@ -87,10 +92,10 @@ class Boardgame:
             error_text = None
 
         return Boardgame(
-            form["boardgame_name"],
+            name,
             int(form["number_of_players"]),
             float(form["duration"]),
-            description=form["description"],
+            description=description,
             category_id=int(form["category_id"]),
         ), error_text
 
@@ -107,7 +112,8 @@ class Review:
 
     def from_form(form: dict, user: User) -> 'Review':
         error_text = "Virhe arvostelua lisätessä:"
-        if form["text"] and len(form["text"]) > 500:
+        text = form.get("text", "").strip()
+        if len(text) > 500:
             error_text += "\narvostelun teksti on liian pitkä"
         try:
             rating = float(form["rating"])
@@ -122,7 +128,7 @@ class Review:
 
         return Review(
             user,
-            form["text"],
+            text,
             5-rating
         ), error_text
 

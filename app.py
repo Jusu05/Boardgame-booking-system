@@ -61,24 +61,24 @@ def index() -> str:
     total = db_boardgames.get_number_of_boardgames()
 
     if request.method == "POST":
-        target = request.form.get("target", "")
+        target = request.form.get("target")
         match target:
             case "next page boardgames":
                 page += 1
-                target = request.form.get("mode", "")
+                target = request.form.get("mode")
             case "previous page boardgames":
                 page = max(0, page - 1)
-                target = request.form.get("mode", "")
+                target = request.form.get("mode")
             case "search" | "better search":
                 page = 0
             case _:
                 if target.startswith("boardgames"):
                     page = int(target.split(" ", 1)[1]) - 1
-                    target = request.form.get("mode", "")
+                    target = request.form.get("mode")
 
         match target:
             case "search":
-                search_word = request.form.get("search_word", "")
+                search_word = request.form.get("search_word")
                 if len(search_word) < 100:
                     total = db_boardgames.count_search_boardgames(
                         search_word, 0, 10 * 60, None, 0, 100
@@ -220,7 +220,7 @@ def login() -> Response | str:
     error_text = None
 
     if request.method == "POST":
-        username = request.form.get("username")
+        username = request.form.get("username", "").strip()
         password = request.form.get("password_1")
 
         user = db_users.get_user_by_username(username)
@@ -241,7 +241,7 @@ def login() -> Response | str:
 def create_user() -> Response | str:
     if request.method == "POST":
         error_text = ["Käyttäjää ei voi luoda:"]
-        username = request.form.get("username")
+        username = request.form.get("username", "").strip()
         password_1 = request.form.get("password_1")
         password_2 = request.form.get("password_2")
 
@@ -249,7 +249,9 @@ def create_user() -> Response | str:
             error_text.append("käyttäjä nimeä ei ole")
         if username and len(username) > 100:
             error_text.append("käyttäjä nimi liian pitkä")
-        if not password_1 or len(password_1) < 12:
+        if not password_1 or not password_1.strip():
+            error_text.append("salasana ei voi olla tyhjä")
+        elif len(password_1) < 12:
             error_text.append("salasana pitää olla vähintään 12 merkkiä pitkä")
         if not password_2 or password_1 != password_2:
             error_text.append("salasanat eivät ole samoja")
@@ -258,7 +260,7 @@ def create_user() -> Response | str:
             password = generate_password_hash(password_1)
 
             try:
-                db_users.insert_user(request.form["username"], password)
+                db_users.insert_user(username, password)
             except DatabaseError:
                  error_text.append("valitse toinen käyttäjä nimi")
 
@@ -301,7 +303,7 @@ def user_page() -> str:
     reservation_page_num = request.form.get("selected ratings", 0, int)
 
     if request.method == "POST":
-        target = request.form.get("target", "")
+        target = request.form.get("target")
         match target:
             case "next page boardgames":
                 boardgame_page_num += 1
@@ -322,7 +324,7 @@ def user_page() -> str:
     review_stats = db_reviews.get_user_review_stats(current_user.id)
 
     if request.method == "POST":
-        boardgame = db_boardgames.get_boardgame_by_name(request.form.get("return", ""))
+        boardgame = db_boardgames.get_boardgame_by_name(request.form.get("return"))
         if boardgame:
             db_reservations.set_boardgame_returned(boardgame, current_user.id)
 
@@ -369,7 +371,7 @@ def boardgame_page(boardgame_id: int) -> Response | str:
     review_page_num = request.form.get("selected review", 0, int)
 
     if request.method == "POST":
-        target = request.form.get("target", "")
+        target = request.form.get("target")
         match target:
             case "next page review":
                 review_page_num += 1
@@ -858,7 +860,7 @@ def add_boardgame() -> Response | str:
     page = request.form.get("selected boardgames", 0, int)
 
     if request.method == "POST":
-        target = request.form.get("target", "")
+        target = request.form.get("target")
         match target:
             case "next page boardgames":
                 page += 1
@@ -887,7 +889,7 @@ def add_boardgame() -> Response | str:
             case "photo":
                 return add_boardgame_photo()
             case "search":
-                search_word = request.form.get("search_word", "")
+                search_word = request.form.get("search_word")
                 if len(search_word) < 100:
                     total = db_boardgames.count_search_boardgames(
                         search_word, 0, 10 * 60, None, 0, 100
@@ -948,8 +950,10 @@ def add_boardgame_edit(boardgame_id: int | None = None) -> str:
 @login_required
 def add_boardgame_create() -> str:
     error_text = None
-    boardgame_name = request.form.get("boardgame_name")
-    if boardgame_name and len(boardgame_name) > 100:
+    boardgame_name = request.form.get("boardgame_name", "").strip()
+    if not boardgame_name:
+        error_text = "Virhe lautapeliä luodessa pelin nimi on tyhjä"
+    elif len(boardgame_name) > 100:
         error_text = "Virhe lautapeliä luodessa pelin nimi liian pitkä"
 
     if not error_text:
@@ -1225,4 +1229,4 @@ def add_boardgame_previous_photo() -> str:
 
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=8000, debug=True)
+    app.run(host="0.0.0.0", port=8000)
