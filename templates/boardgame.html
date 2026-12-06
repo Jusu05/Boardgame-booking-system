@@ -62,7 +62,7 @@
                     </div>
                 {% else %}
                     <img class="boardgame-image"
-                        src="{{ url_for('boardgame_photo', boardgame_name=boardgame.name, photo_id=photo.id) }}"
+                        src="{{ url_for('boardgame_photo', boardgame_id=boardgame.id, photo_id=photo.id) }}"
                         alt="{{ photo.name }}">
                 {% endif %}
 
@@ -87,6 +87,7 @@
             <div class="boardgame-info">
                 <h1 class="boardgame-title">{{ boardgame.name }}</h1>
                 <input type="hidden" name="boardgame_name" value="{{ boardgame.name }}">
+                <input type="hidden" name="boardgame_id" value="{{ boardgame.id }}">
                 {% if boardgame.stars %}
                     {{ stars(boardgame.stars, boardgame.half_star, "boardgame-page-heading-stars") }}
                 {% endif %}

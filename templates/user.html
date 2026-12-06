@@ -17,7 +17,7 @@
             <h4>Lisäämäsi pelit:</h4>
             {% if boardgames %}
                 {% for boardgame in boardgames %}
-                    <a style="text-decoration-line: none;" href="{{ url_for('boardgame_page', boardgame_name=boardgame.name) }}">
+                    <a style="text-decoration-line: none;" href="{{ url_for('boardgame_page', boardgame_id=boardgame.id) }}">
                         <p>{{ boardgame.name }}</p>
                     </a>
                 {% endfor %}

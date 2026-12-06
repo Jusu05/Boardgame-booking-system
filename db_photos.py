@@ -1,15 +1,14 @@
 import os
 from datatypes import Photo
-from db import SqlConnection
+from db_connection import SqlConnection
 
-def get_photo_by_boardgame_name_and_photo_id(name: str, photo_id: int) -> Photo:
+def get_photo_by_boardgame_id_and_photo_id(boardgame_id: int, photo_id: int) -> Photo:
     conn = SqlConnection(os.getenv("DATABASE_NAME"))
     result = conn.read("""
         SELECT p.name, p.id, p.file_format, p.photo
         FROM photos p
-        JOIN boardgames b ON p.boardgame_id = b.id
-        WHERE b.name = ? AND p.id = ?;
-    """, (name, photo_id))
+        WHERE p.boardgame_id = ? AND p.id = ?;
+    """, (boardgame_id, photo_id))
 
     if len(result) > 0:
         return Photo(result[0][0], result[0][1], result[0][2], result[0][3])
@@ -560,8 +559,8 @@ def get_photo_by_boardgame_name_and_photo_id(name: str, photo_id: int) -> Photo:
         00 00 00 00 49 45 4e 44 ae 42 60 82""")
     return Photo("oletus lautapelin kuva", 0, "image/png", b)
 
-def add_boardgame_photo_by_boardgame_name(
-    boardgame_name: str,
+def add_boardgame_photo_by_boardgame_id(
+    boardgame_id: int,
     photo_name: str,
     photo: bytes,
     file_format: str
@@ -578,8 +577,8 @@ def add_boardgame_photo_by_boardgame_name(
             ), 0),
             ?, ?, ?
         FROM boardgames b
-        WHERE b.name = ?;
-    """, (photo_name, file_format, photo, boardgame_name))
+        WHERE b.id = ?;
+    """, (photo_name, file_format, photo, boardgame_id))
 
 def delete_boardgame_photo_by_boardgame_id_and_photo_id(
     boardgame_id: int,

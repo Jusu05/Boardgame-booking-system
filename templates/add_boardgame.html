@@ -24,10 +24,10 @@
         {% for boardgame in boardgames %}
             <form id="{{ boardgame.name }}" method="POST">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-                <input type="hidden" name="boardgame_name" value="{{ boardgame.name }}">
+                <input type="hidden" name="boardgame_id" value="{{ boardgame.id }}">
                 <button name="target" value="edit" type="submit" class="button-none-style" form="{{ boardgame.name }}">
                     <div class="boardgame-card">
-                        <img class="boardgame-thumb" src="{{ url_for('boardgame_photo', boardgame_name=boardgame.name, photo_id=0) }}" alt="Lautapelin {{ boardgame.name }} kuva">
+                        <img class="boardgame-thumb" src="{{ url_for('boardgame_photo', boardgame_id=boardgame.id, photo_id=0) }}" alt="Lautapelin {{ boardgame.name }} kuva">
                         <div class="boardgame-info">
                             <h3 class="boardgame-title">{{ boardgame.name }}</h3>
                             <p class="property">Pelaaja määrä: {{ boardgame.number_of_players }}</p>

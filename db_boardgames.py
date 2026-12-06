@@ -114,6 +114,49 @@ def get_boardgame_by_name(boardgame_name: str) -> Boardgame | None:
         )
     return None
 
+def get_boardgame_by_id(boardgame_id: int) -> Boardgame | None:
+    conn = SqlConnection(os.getenv("DATABASE_NAME"))
+    result = conn.read("""
+        SELECT
+            b.name,
+            b.number_of_players,
+            b.duration,
+            b.id,
+            b.description,
+            SUM(ub.user_games) AS free_games,
+            SUM(ub.reserved_user_games) AS reserved_games,
+            c.category,
+            CAST(AVG(r.rating) AS INTEGER) AS stars,
+            IIF(
+                AVG(r.rating) - FLOOR(AVG(r.rating))
+                BETWEEN 0.25 AND 0.75, 1, 0
+            ) AS half_star,
+            COUNT(*) AS number_of_photos
+        FROM boardgames b
+        LEFT JOIN categories c ON b.category_id = c.id
+        LEFT JOIN ratings r ON r.boardgame_id = b.id
+        LEFT JOIN users_boardgames ub ON ub.boardgame_id = b.id
+        LEFT JOIN photos p ON p.boardgame_id = b.id
+        WHERE b.id = ?
+        GROUP BY b.id;
+    """, (boardgame_id,))
+
+    if len(result) > 0:
+        return Boardgame(
+            result[0][0],
+            result[0][1],
+            result[0][2],
+            result[0][3],
+            result[0][4],
+            result[0][5],
+            result[0][6],
+            category=result[0][7],
+            stars=result[0][8],
+            half_star=bool(result[0][9]),
+            number_of_photos=result[0][10]
+        )
+    return None
+
 def get_number_of_boardgames() -> int:
     conn = SqlConnection(os.getenv("DATABASE_NAME"))
     n = conn.read("""
