@@ -4,7 +4,7 @@ import sys
 from datetime import datetime, timedelta
 
 from flask import Flask, Response, render_template, redirect, request, \
-    session
+    session, url_for
 from werkzeug.security import generate_password_hash, check_password_hash
 
 import db_boardgames
@@ -227,7 +227,7 @@ def login() -> Response | str:
 
         if user and password and check_password_hash(user.password, password):
             login_user(user)
-            return redirect("/")
+            return redirect(url_for("index"))
 
         error_text = ["Väärä salasana tai käyttäjätunnus"]
 
@@ -274,7 +274,7 @@ def create_user() -> Response | str:
             page_title="Loit käyttäjän onnistuneesti",
             heading="Loit käyttäjän onnistuneesti",
             text=f"Loit käyttäjän {username} onnistuneesti",
-            redirect_url="/"
+            redirect_url=url_for("index")
         )
 
 
@@ -290,7 +290,7 @@ def user_photo(username: str) -> Response:
 def logout() -> Response:
     session.pop(str(current_user.id), None)
     logout_user()
-    return redirect("/")
+    return redirect(url_for("index"))
 
 @app.route("/user", methods=["GET", "POST"])
 @login_required
@@ -364,7 +364,7 @@ def boardgame_page(boardgame_name: str) -> Response | str:
     )
 
     if not boardgame:
-        return redirect("/")
+        return redirect(url_for("index"))
 
     review_page_num = request.form.get("selected review", 0, int)
 
@@ -546,12 +546,12 @@ def boardgame_page_delete_confirm(boardgame_name: str) -> Response:
 
     if reserved_user_boardgames > 0:
         db_users_boardgames.set_negative_user_boardgames_to_zero(current_user.id)
-        return redirect(f"/boardgame/{boardgame.name}")
+        return redirect(url_for("boardgame_page", boardgame_name=boardgame.name))
     db_users_boardgames.delete_users_boardgames_by_boardgame_id(current_user.id, boardgame.id)
     if boardgame.free + boardgame.reserved - \
             user_boardgames - reserved_user_boardgames > 0:
-        return redirect(f"/boardgame/{boardgame.name}")
-    return redirect("/")
+        return redirect(url_for("boardgame_page", boardgame_name=boardgame.name))
+    return redirect(url_for("index"))
 
 @login_required
 def boardgame_page_update(
@@ -572,7 +572,7 @@ def boardgame_page_update(
             del game_session["users_games"]
         else:
             db_boardgames.update_boardgame(boardgame, current_user.id)
-        return redirect(f"/boardgame/{boardgame.name}")
+        return redirect(url_for("boardgame_page", boardgame_name=boardgame.name))
 
     boardgame = db_boardgames.get_boardgame_by_name(boardgame.name)
     boardgame.update(request.form)
@@ -605,7 +605,7 @@ def boardgame_page_review(
     review, error_text = Review.from_form(request.form, current_user)
     if not error_text:
         db_reviews.upsert_review(boardgame.id, review)
-        return redirect(f"/boardgame/{boardgame.name}")
+        return redirect(url_for("boardgame_page", boardgame_name=boardgame.name))
 
     users_boardgames = db_users_boardgames.get_user_boardgame_ids(current_user.id)
     users_has_boardgames = boardgame.id in users_boardgames
@@ -1022,7 +1022,7 @@ def add_boardgame_confirm() -> Response:
             page_title="Lisäsit lautapelin onnistuneesti",
             heading="Lisäsit lautapelin onnistuneesti",
             text=f"Lisäsit lautapelin {boardgame.name} onnistuneesti",
-            redirect_url="/"
+            redirect_url=url_for("index")
         )
 
     session[str(current_user.id)]["new_game_added"] = request.form["boardgame_name"]
@@ -1045,7 +1045,7 @@ def add_boardgame_cancel() -> Response:
         boardgame = db_boardgames.get_boardgame_by_name(session[str(current_user.id)]["new_game_added"])
         del session[str(current_user.id)]["new_game_added"]
         db_boardgames.delete_boardgame(boardgame, current_user.id)
-    return redirect("/")
+    return redirect(url_for("index"))
 
 @login_required
 def add_boardgame_plus() -> str:

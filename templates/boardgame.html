@@ -62,7 +62,7 @@
                     </div>
                 {% else %}
                     <img class="boardgame-image"
-                        src="/boardgame/{{ boardgame.name }}/photo/{{ photo.id }}"
+                        src="{{ url_for('boardgame_photo', boardgame_name=boardgame.name, photo_id=photo.id) }}"
                         alt="{{ photo.name }}">
                 {% endif %}
 
@@ -180,7 +180,7 @@
                 {% for review in reviews %}
                     <div class="review">
                         <div class="header">
-                            <img class="avatar" src="/user/{{ review.user.username }}/avatar" alt="{{ review.user.username }} avatar">
+                            <img class="avatar" src="{{ url_for('user_photo', username=review.user.username) }}" alt="{{ review.user.username }} avatar">
                             <p class="reviewer">{{ review.user.username }}</p>
                             {{ stars(review.stars, review.half_star, "boardgame-page-review-stars") }}
                         </div>

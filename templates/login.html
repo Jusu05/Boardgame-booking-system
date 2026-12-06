@@ -25,7 +25,7 @@
         <button type="submit">{% if login_screen %} Kirjaudu {% else %} Luo käyttäjä {% endif %}</button>
     </form>
     {% if login_screen %}
-        <a href="/create_user">ei käyttäjää?</a>
+        <a href="{{ url_for('create_user') }}">ei käyttäjää?</a>
     {% endif %}
 </div>
 {% endblock %}

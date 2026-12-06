@@ -11,13 +11,13 @@
     <div class="user-page">
         <div class="user">
             <h1>{{ user.username }}</h1>
-            <img class="avatar" src="/user/{{ user.username }}/avatar" alt="{{ user.username }} avatar">
+            <img class="avatar" src="{{ url_for('user_photo', username=user.username) }}" alt="{{ user.username }} avatar">
         </div>
         <div class="info">
             <h4>Lisäämäsi pelit:</h4>
             {% if boardgames %}
                 {% for boardgame in boardgames %}
-                    <a style="text-decoration-line: none;" href="/boardgame/{{ boardgame.name }}">
+                    <a style="text-decoration-line: none;" href="{{ url_for('boardgame_page', boardgame_name=boardgame.name) }}">
                         <p>{{ boardgame.name }}</p>
                     </a>
                 {% endfor %}

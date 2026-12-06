@@ -55,15 +55,15 @@
 <body>
 <header class="nav-header">
     <div class="nav-inner">
-        <a href="/" class="brand">Lautapeli varaamo</a>
+        <a href="{{ url_for('index') }}" class="brand">Lautapeli varaamo</a>
         <nav id="nav" class="nav" aria-label="Main navigation">
             <ul class="nav-list">
                 {% if username %}
-                    <li><a href="/user" class="nav-link">{{ username }}</a></li>
-                    <li><a href="/add_boardgame" class="nav-link">lisää peli</a></li>
-                    <li><a href="/logout" class="nav-link">Ulos kirjautuminen</a></li>
+                    <li><a href="{{ url_for('user_page') }}" class="nav-link">{{ username }}</a></li>
+                    <li><a href="{{ url_for('add_boardgame') }}" class="nav-link">lisää peli</a></li>
+                    <li><a href="{{ url_for('logout') }}" class="nav-link">Ulos kirjautuminen</a></li>
                 {% else %}
-                    <li><a href="/login" class="nav-link">Kirjaudu sisään</a></li>
+                    <li><a href="{{ url_for('login') }}" class="nav-link">Kirjaudu sisään</a></li>
                 {% endif %}
             </ul>
         </nav>
