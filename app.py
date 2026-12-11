@@ -24,6 +24,7 @@ app = Flask(__name__)
 app.config.from_mapping(
     SESSION_COOKIE_SAMESITE="Strict",
     SECRET_KEY=os.getenv("SECRET_KEY"),
+    MAX_CONTENT_LENGTH=1024*1024,
 )
 csrf = CSRFProtect(app)
 login_manager = LoginManager(app)
@@ -41,6 +42,7 @@ def create_user_session() -> None:
 @app.after_request
 def save_user_session(response: Response) -> Response:
     session.modified = True
+    response.headers["X-Content-Type-Options"] = "nosniff"
     return response
 
 @app.context_processor
