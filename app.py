@@ -196,7 +196,7 @@ def index_validate_category_id() -> int | None:
     if not category_id:
         return None
 
-    if not re.fullmatch(category_id, "^-?[0-9]+$"):
+    if not re.fullmatch(r"-?[0-9]{1,9}", category_id):
         return None
 
     category_id = request.form.get("category_id", type=int)
