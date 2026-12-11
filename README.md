@@ -23,10 +23,11 @@ sqlite3 data.db < schema.sql
 sqlite3 data.db < init.sql
 cp .env.example .env
 python3 -m venv .venv
-.venv/bin/activate #on linux/macos windows .venv\scripts\activate
-pip install -r requirements.txt
+.venv/bin/activate
+pip install flask
 ```
 ### Launch
 ```bash
+.venv/bin/activate
 python3 app.py
 ```
