@@ -1,33 +1,17 @@
 import sqlite3
+from contextlib import closing 
 
 class SqlConnection:
     def __init__(self, file: str) -> None:
         self._file = file
 
-    def write(self, command: str, params: tuple = None):
-        connection = sqlite3.connect(self._file)
-        cursor = connection.cursor()
-        cursor.execute("PRAGMA foreign_keys = ON;")
+    def write(self, command: str, params: tuple = ()) -> int:
+        with closing(sqlite3.connect(self._file)) as connection:
+            connection.execute("PRAGMA foreign_keys = ON;")
+            connection.execute(command, params)
+            connection.commit()
 
-        if params:
-            cursor.execute(command, params)
-        else:
-            cursor.execute(command)
-
-        connection.commit()
-        connection.close()
-
-    def read(self, command: str, params: tuple = None) -> list:
-        connection = sqlite3.connect(self._file)
-        cursor = connection.cursor()
-        cursor.execute("PRAGMA foreign_keys = ON;")
-
-        if params:
-            cursor.execute(command, params)
-        else:
-            cursor.execute(command)
-
-        data = cursor.fetchall()
-        connection.commit()
-        connection.close()
-        return data
+    def read(self, command: str, params: tuple = ()) -> list:
+        with closing(sqlite3.connect(self._file)) as connection:
+            connection.execute("PRAGMA foreign_keys = ON;")
+            return connection.execute(command, params).fetchall()
