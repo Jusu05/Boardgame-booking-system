@@ -15,63 +15,58 @@ def load_dotenv() -> None:
     with open(env_file, "r", encoding="utf-8") as file:
         lines: list[str] = file.readlines()
 
-    correct_key = re.compile("[a-zA-Z_]+[a-zA-Z0-9_]*")
+    correct_key = re.compile(r"[a-zA-Z_][a-zA-Z0-9_]*")
     seen = set()
     for i, line in enumerate(lines):
         if i in seen:
             continue
 
         line = line.strip()
-        if len(line) == 0 or line.startswith("#"):
+        if not line or line.startswith("#") or "=" not in line:
             continue
 
-        line = line.split("=")
-        key = line[0].strip()
-        value = line[-1].strip()
-        if not re.fullmatch(correct_key, key) and len(value) > 0:
+        key, value = (part.strip() for part in line.split("=", 1))
+        if not correct_key.fullmatch(key):
             continue
 
-        if value.count('"') >= 2 and value[0] == '"':
-            value = parse_singleline_quotes('"', value[1:])
-            os.environ[key] = value
+        if value[:1] in ('"', "'") and value.count(value[0]) >= 2:
+            parsed = parse_singleline_quotes(value[0], value[1:])
+            if parsed is not None:
+                os.environ[key] = parsed
+                continue
+
+        if value.startswith("`"):
+            os.environ[key] = parse_multiline_quotes(value, i, lines, seen)
             continue
 
-        if value.count("'") >= 2 and value[0] == "'":
-            value = parse_singleline_quotes("'", value[1:])
-            if value:
-                os.environ[key] = value
-            continue
-
-        if "".join(lines).count("`") and line[-1][0] == "`":
-            value = parse_multiline_quotes(value, i, lines, seen)
-            os.environ[key] = value
-            continue
-
-        value = value.split("#")[0]
-        os.environ[key] = value.strip()
+        os.environ[key] = value.split("#")[0].strip()
 
 def parse_singleline_quotes(quote_char: str, line: str) -> str | None:
-    seen = set()
     value = ""
+    skip_next = False
     for i, char in enumerate(line):
-        if i in seen:
+        if skip_next:
+            skip_next = False
             continue
-        if char == "\\" and line[i + 1] == quote_char:
-            value += line[i + 1]
-            seen.add(i + 1)
+        if char == "\\" and line[i + 1:i + 2] == quote_char:
+            value += quote_char
+            skip_next = True
             continue
         if char == quote_char:
             return value
         value += char
+    return None
 
 def parse_multiline_quotes(
-        value: str, i: int, lines: list[str], seen: set[int]) -> str:
-    value = value + "\n"
-    for j, line in enumerate(lines[i + 1:]):
-        k = line.find("`")
-        seen.add(j + i)
-        if k == -1:
-            value += line
+    value: str, i: int, lines: list[str], seen: set[int]
+) -> str:
+    result = value[1:] + "\n"
+    for j in range(i + 1, len(lines)):
+        seen.add(j)
+        end = lines[j].find("`")
+        if end == -1:
+            result += lines[j]
             continue
-        value += line[:k]
-        return value
+        result += lines[j][:end]
+        break
+    return result
