@@ -165,8 +165,10 @@ def index() -> str:
         mode=target if target in ("search", "better search") else ""
     )
 
+
 def convert_text_to_bool(text: str | None) -> bool:
-    return text and text in {"true", "True", "1"}
+    return text in {"true", "True", "1"}
+
 
 def index_validate_time_search() -> tuple[int, int, str]:
     duration_longer = request.form.get("duration longer", 0, type=int)
