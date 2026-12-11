@@ -52,6 +52,13 @@ def inject_flags() -> dict:
         flags["username"] = current_user.username
     return flags
 
+
+def page_from_target(target: str, fallback: int) -> int:
+    try:
+        return max(0, int(target.split(" ", 1)[1]) - 1)
+    except (IndexError, ValueError):
+        return fallback
+
 @app.route("/", methods=["GET", "POST"])
 def index() -> str:
     page = request.form.get("selected boardgames", 0, int)
@@ -75,7 +82,7 @@ def index() -> str:
                 page = 0
             case _:
                 if target.startswith("boardgames"):
-                    page = int(target.split(" ", 1)[1]) - 1
+                    page = page_from_target(target, 0)
                     target = request.form.get("mode")
 
         match target:
@@ -317,7 +324,7 @@ def user_page() -> str:
                 reservation_page_num = max(0, reservation_page_num - 1)
             case _:
                 if target.startswith("boardgames"):
-                    boardgame_page_num = int(target.split(" ", 1)[1]) - 1
+                    boardgame_page_num = page_from_target(target, 0)
                 elif target.startswith("reservation"):
                     reservation_page_num = int(target.split(" ", 1)[1]) - 1
 
